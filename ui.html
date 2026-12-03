@@ -78,8 +78,8 @@
   .due { font: bold 12px/20px var(--mono); color: #FFFFFF; margin-left: 6px; padding: 0 5px; background: #3A3A3A; }
   .due.soon { background: #6E6E6E; }
   .due.nodate { font-weight: normal; color: var(--muted); background: none; margin-left: 0; padding-left: 4px; }
-  .due-cell { display: flex; flex-direction: column; align-items: flex-end; }
-  .weekday { font: 10px/13px var(--mono); color: var(--muted); padding-right: 5px; }
+  .due-cell { display: flex; flex-direction: column; align-items: stretch; }
+  .weekday { margin-left: 6px; font: 13px/17px var(--body); color: var(--muted); text-align: center; }
   .notes { grid-column: 4 / -1; margin-top: 3px; font-size: 13px; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
   .row.done { grid-template-columns: 16px 1fr; color: var(--muted); }
   .row.done .box { border-color: var(--muted); background: var(--muted); color: var(--ink); }
