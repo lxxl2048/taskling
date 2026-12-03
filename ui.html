@@ -78,6 +78,8 @@
   .due { font: bold 12px/20px var(--mono); color: #FFFFFF; margin-left: 6px; padding: 0 5px; background: #3A3A3A; }
   .due.soon { background: #6E6E6E; }
   .due.nodate { font-weight: normal; color: var(--muted); background: none; margin-left: 0; padding-left: 4px; }
+  .due-cell { display: flex; flex-direction: column; align-items: flex-end; }
+  .weekday { font: 10px/13px var(--mono); color: var(--muted); padding-right: 5px; }
   .notes { grid-column: 4 / -1; margin-top: 3px; font-size: 13px; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
   .row.done { grid-template-columns: 16px 1fr; color: var(--muted); }
   .row.done .box { border-color: var(--muted); background: var(--muted); color: var(--ink); }
@@ -189,6 +191,7 @@
 const STRINGS = {
   zh: {
     groups: { late: '逾期', today: '今天', week: '7 天内', later: '以后', nodate: '无日期' },
+    weekdays: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'],
     done: '已完成', moreDone: n => `另有 ${n} 条较早完成的未显示`, fold: '点击折叠', unfold: '点击展开',
     empty: '还没有待办。在上面输入一句话试试，比如「周五前交报告」或「买牛奶 @12-20」',
     tileTip: '点开，或按住拖动', hideTip: '最小化到托盘', collapseTip: '收起', syncTip: '刷新', settingsTip: '设置',
@@ -212,6 +215,7 @@ const STRINGS = {
   },
   en: {
     groups: { late: 'Overdue', today: 'Today', week: 'Next 7 days', later: 'Later', nodate: 'No date' },
+    weekdays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
     done: 'Done', moreDone: n => `${n} older completed tasks not shown`, fold: 'Click to fold', unfold: 'Click to unfold',
     empty: 'No tasks yet. Type a sentence above, e.g. "send report by Friday" or "buy milk @12-20".',
     tileTip: 'Click to open, or hold to drag', hideTip: 'Hide to tray', collapseTip: 'Collapse', syncTip: 'Refresh', settingsTip: 'Settings',
@@ -306,6 +310,18 @@ function bar(name, count, isUrgent) {
   return node
 }
 
+// Due-date badge. Tasks in the "next 7 days" group also show the weekday underneath.
+// The weekday is computed from the local calendar date (not UTC) so it never shifts by a day.
+function dueCell(task) {
+  if (!task.due) return el('span', 'due nodate', '--')
+  const badge = el('span', isSoon(task) ? 'due soon' : 'due', task.due.slice(5))
+  if (groupOf(task) !== 'week') return badge
+  const [year, month, day] = task.due.slice(0, 10).split('-').map(Number)
+  const cell = el('span', 'due-cell')
+  cell.append(badge, el('span', 'weekday', S().weekdays[new Date(year, month - 1, day).getDay()]))
+  return cell
+}
+
 function openRow(task) {
   const shown = splitTitle(task.title)
   const row = el('div', isSoon(task) ? 'row soon' : 'row')
@@ -317,9 +333,7 @@ function openRow(task) {
   if (task.notes) title.onclick = () => { state.openId = state.openId === task.id ? '' : task.id; render() }
   else title.style.cursor = 'default'
 
-  const days = task.due ? daysUntil(task.due) : null
-  const due = el('span', task.due ? (days <= SOON_DAYS ? 'due soon' : 'due') : 'due nodate', task.due ? task.due.slice(5) : '--')
-  row.append(box, el('span', 'flag', shown.isFlagged ? '!' : ''), el('span', 'tag', shown.tag), title, due)
+  row.append(box, el('span', 'flag', shown.isFlagged ? '!' : ''), el('span', 'tag', shown.tag), title, dueCell(task))
   if (state.openId === task.id && task.notes) row.append(el('div', 'notes', task.notes))
   return row
 }
