@@ -82,6 +82,7 @@
   .weekday { margin-left: 6px; font: 13px/17px var(--body); color: var(--muted); text-align: center; }
   .notes { grid-column: 4 / -1; margin-top: 3px; font-size: 13px; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
   .row.done { grid-template-columns: 16px 1fr; color: var(--muted); }
+  .row.more { display: block; font-size: 13px; color: var(--muted); }
   .row.done .box { border-color: var(--muted); background: var(--muted); color: var(--ink); }
   .row.done .box:hover { border-color: var(--orange); background: var(--orange); }
   .row.done .title { text-decoration: line-through; cursor: default; }
@@ -380,7 +381,7 @@ function render() {
     list.append(doneBar)
     if (state.isDoneOpen) {
       list.append(...done.slice(0, DONE_SHOWN).map(doneRow))
-      if (done.length > DONE_SHOWN) list.append(el('div', 'row', S().moreDone(done.length - DONE_SHOWN)))
+      if (done.length > DONE_SHOWN) list.append(el('div', 'row more', S().moreDone(done.length - DONE_SHOWN)))
     }
   }
   list.scrollTop = scroll
