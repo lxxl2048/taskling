@@ -1,0 +1,640 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>Taskling</title>
+<style>
+  :root {
+    --ink: #0A0A0A; --raised: #1A1A1A; --line: #2E2E2E;
+    --text: #EAEAEA; --muted: #8C8C8C; --orange: #FF6A00;
+    --body: KaiTi, "楷体", STKaiti, serif;
+    --mono: Consolas, "Courier New", monospace;
+  }
+  /* English UI uses a sans-serif body font; Chinese keeps KaiTi. */
+  html[lang="en"] { --body: "Segoe UI", Arial, sans-serif; }
+  * { box-sizing: border-box; margin: 0; padding: 0; border-radius: 0; }
+  /* display:flex would otherwise override the hidden attribute */
+  [hidden] { display: none !important; }
+  html, body { height: 100%; overflow: hidden; background: var(--ink); color: var(--text); font: 15px/1.35 var(--body); user-select: none; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px solid var(--orange); outline-offset: -1px; }
+
+  /* Collapsed tile */
+  #tile { width: 100%; height: 100%; display: flex; border: 2px solid var(--orange); color: var(--orange); font: bold 15px var(--mono); }
+  #tile.alert { background: var(--orange); color: var(--ink); }
+  #tile-main { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: move; }
+  #tile-main:hover { background: var(--orange); color: var(--ink); }
+  #tile-hide { width: 22px; border-left: 1px solid var(--orange); color: inherit; }
+  #tile-hide:hover { background: var(--orange); color: var(--ink); }
+
+  /* Expanded panel */
+  #panel { height: 100%; display: flex; flex-direction: column; border: 2px solid var(--orange); }
+  #head { display: flex; border-bottom: 1px solid var(--line); }
+  #stats { flex: 1; display: flex; cursor: move; }
+  .stat { flex: 1; padding: 5px 8px; border-right: 1px solid var(--line); }
+  .stat small { display: block; font: 10px var(--mono); letter-spacing: .08em; color: var(--muted); }
+  .stat b { font: bold 22px/1.1 var(--mono); color: var(--text); }
+  .stat.hot b { color: var(--orange); }
+  #tools { display: grid; grid-template-columns: 30px 30px; }
+  #tools button { font: 13px var(--mono); color: var(--orange); }
+  #tools button:hover, #tools button.on { background: var(--orange); color: var(--ink); }
+
+  #add { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  #add span { font: bold 13px var(--mono); color: var(--orange); }
+  #input { flex: 1; min-width: 0; padding: 3px 0; background: none; border: 0; color: var(--text); font: 15px var(--body); outline: none !important; user-select: text; }
+  #input::placeholder { color: var(--muted); }
+  #status { padding: 3px 8px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+  #status.busy { color: var(--orange); }
+  #status.bad { color: var(--ink); background: var(--orange); font-weight: bold; }
+
+  /* Reschedule preview */
+  #preview { border-bottom: 2px solid var(--orange); }
+  #preview-list { max-height: 190px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--orange) var(--ink); }
+  .change { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+  .change span { overflow-wrap: anywhere; }
+  .change b { font: bold 12px/20px var(--mono); color: var(--orange); white-space: nowrap; }
+  #preview-actions { display: flex; }
+  #preview-actions button { flex: 1; padding: 4px 0; font: bold 13px var(--mono); color: var(--orange); }
+  #preview-actions button:hover { background: var(--orange); color: var(--ink); }
+  #preview-cancel { border-left: 1px solid var(--line) !important; }
+
+  /* Task list */
+  #list { flex: 1; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--orange) var(--ink); }
+  .bar { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; padding: 3px 8px; background: var(--raised); color: var(--orange); font-weight: bold; font-size: 14px; }
+  .bar i { font: bold 12px var(--mono); }
+  .bar.urgent { background: var(--orange); color: var(--ink); }
+  .bar.foldable { cursor: pointer; user-select: none; }
+  .bar.foldable:hover { filter: brightness(1.25); }
+  .row { display: grid; grid-template-columns: 16px 9px 34px 1fr auto; column-gap: 5px; align-items: start; padding: 5px 8px; border-bottom: 1px solid var(--line); }
+  .row:hover { background: var(--raised); }
+  .row.soon { background: rgba(255, 106, 0, 0.14); box-shadow: inset 3px 0 0 var(--orange); }
+  .row.soon:hover { background: rgba(255, 106, 0, 0.24); }
+  .box { width: 15px; height: 15px; margin-top: 2px; display: flex; align-items: center; justify-content: center; border: 2px solid var(--orange); font: bold 11px/1 var(--mono); color: transparent; }
+  .box:hover { background: var(--orange); color: var(--ink); }
+  .flag { font: bold 14px var(--mono); color: var(--orange); }
+  .tag { font: 10px/20px var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; }
+  .title { text-align: left; overflow-wrap: anywhere; }
+  .has-notes:hover { color: var(--orange); }
+  .due { font: bold 12px/20px var(--mono); color: #FFFFFF; margin-left: 6px; padding: 0 5px; background: #3A3A3A; }
+  .due.soon { background: #6E6E6E; }
+  .due.nodate { font-weight: normal; color: var(--muted); background: none; margin-left: 0; padding-left: 4px; }
+  .notes { grid-column: 4 / -1; margin-top: 3px; font-size: 13px; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+  .row.done { grid-template-columns: 16px 1fr; color: var(--muted); }
+  .row.done .box { border-color: var(--muted); background: var(--muted); color: var(--ink); }
+  .row.done .box:hover { border-color: var(--orange); background: var(--orange); }
+  .row.done .title { text-decoration: line-through; cursor: default; }
+  .empty { padding: 18px 8px; color: var(--muted); font-size: 13px; }
+
+  /* Settings page */
+  #settings { flex: 1; overflow-y: auto; padding: 8px; scrollbar-width: thin; scrollbar-color: var(--orange) var(--ink); }
+  #settings h2 { font: bold 12px var(--mono); letter-spacing: .08em; color: var(--orange); margin: 10px 0 4px; }
+  #settings h2:first-child { margin-top: 0; }
+  #settings label { display: block; margin-top: 6px; font-size: 12px; color: var(--muted); }
+  #settings input[type=text], #settings input[type=password], #settings select {
+    width: 100%; margin-top: 2px; padding: 4px 6px; background: var(--raised); color: var(--text);
+    border: 1px solid var(--line); font: 13px var(--mono); outline: none; user-select: text;
+  }
+  #settings select { font-family: var(--body); }
+  #settings .inline { display: flex; gap: 6px; align-items: center; }
+  #settings .inline input { flex: 1; min-width: 0; }
+  #settings .check { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 12px; margin-top: 4px; }
+  #settings .hint { margin-top: 4px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+  .btn { padding: 4px 10px; border: 1px solid var(--orange) !important; color: var(--orange); font: bold 12px var(--mono); white-space: nowrap; }
+  .btn:hover { background: var(--orange); color: var(--ink); }
+  .btn.primary { background: var(--orange); color: var(--ink); }
+  #set-actions { display: flex; gap: 6px; margin-top: 12px; }
+  #set-result { margin-top: 6px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; user-select: text; }
+  #set-result.bad { color: var(--ink); background: var(--orange); padding: 2px 4px; font-weight: bold; }
+  #set-result.good { color: var(--orange); }
+
+  #foot { display: flex; justify-content: space-between; padding: 2px 8px; font: 10px var(--mono); color: var(--muted); border-top: 1px solid var(--line); }
+  #foot button:hover { color: var(--orange); }
+</style>
+</head>
+<body>
+<div id="tile" hidden>
+  <div id="tile-main" data-title="tileTip"><span>☑</span><span id="tile-count">-</span></div>
+  <button id="tile-hide" data-title="hideTip">–</button>
+</div>
+
+<div id="panel" hidden>
+  <div id="head">
+    <div id="stats" data-title="dragTip">
+      <div class="stat hot"><small>OPEN</small><b id="open">-</b></div>
+      <div class="stat"><small>7 DAYS</small><b id="week">-</b></div>
+      <div class="stat" id="late-cell"><small>OVERDUE</small><b id="late">-</b></div>
+    </div>
+    <div id="tools">
+      <button id="hide" data-title="hideTip">–</button>
+      <button id="collapse" data-title="collapseTip">▲</button>
+      <button id="sync" data-title="syncTip">↻</button>
+      <button id="gear" data-title="settingsTip">⚙</button>
+    </div>
+  </div>
+
+  <div id="main-view">
+    <div id="add"><span>&gt;&gt;&gt;</span><input id="input" data-placeholder="inputHint" autocomplete="off"></div>
+    <div id="status" hidden></div>
+    <div id="preview" hidden>
+      <div id="preview-head" class="bar urgent"></div>
+      <div id="preview-list"></div>
+      <div id="preview-actions"><button id="preview-ok">CONFIRM</button><button id="preview-cancel">CANCEL</button></div>
+    </div>
+  </div>
+  <div id="list"></div>
+
+  <div id="settings" hidden>
+    <h2 data-text="setTitle"></h2>
+    <div class="hint" id="set-first" data-text="firstRun" hidden></div>
+
+    <label for="set-language" data-text="language"></label>
+    <select id="set-language"><option value="zh">中文</option><option value="en">English</option></select>
+
+    <h2 data-text="storage"></h2>
+    <select id="set-backend">
+      <option value="local" data-text="storageLocal"></option>
+      <option value="google" data-text="storageGoogle"></option>
+    </select>
+    <div id="google-box" hidden>
+      <label data-text="googleFile"></label>
+      <div class="inline"><input type="text" id="set-google-file" readonly><button class="btn" id="set-google-pick" data-text="choose"></button></div>
+      <div class="inline" style="margin-top:6px"><button class="btn" id="set-google-connect" data-text="connect"></button><span class="hint" id="google-state"></span></div>
+      <div class="hint" data-text="googleHelp"></div>
+    </div>
+
+    <h2 data-text="ai"></h2>
+    <select id="set-preset"></select>
+    <div class="hint" id="preset-hint"></div>
+    <div id="field-base"><label for="set-base-url" data-text="baseUrl"></label><input type="text" id="set-base-url" spellcheck="false"></div>
+    <div id="field-model"><label for="set-model" data-text="model"></label><input type="text" id="set-model" spellcheck="false"></div>
+    <div id="field-key">
+      <label for="set-key" data-text="apiKey"></label><input type="password" id="set-key" spellcheck="false" autocomplete="off">
+      <label class="check" id="clear-key-row"><input type="checkbox" id="set-clear-key"><span data-text="clearKey"></span></label>
+    </div>
+    <div class="hint" data-text="privacy"></div>
+
+    <div id="set-actions">
+      <button class="btn" id="set-test" data-text="test"></button>
+      <button class="btn primary" id="set-save" data-text="save"></button>
+      <button class="btn" id="set-cancel" data-text="cancel"></button>
+    </div>
+    <div id="set-result" hidden></div>
+  </div>
+
+  <div id="foot"><span id="synced">LOADING…</span><button id="quit" data-title="quitTip">QUIT</button></div>
+</div>
+
+<script>
+// ---------- UI strings ----------
+const STRINGS = {
+  zh: {
+    groups: { late: '逾期', today: '今天', week: '7 天内', later: '以后', nodate: '无日期' },
+    done: '已完成', moreDone: n => `另有 ${n} 条较早完成的未显示`, fold: '点击折叠', unfold: '点击展开',
+    empty: '还没有待办。在上面输入一句话试试，比如「周五前交报告」或「买牛奶 @12-20」',
+    tileTip: '点开，或按住拖动', hideTip: '最小化到托盘', collapseTip: '收起', syncTip: '刷新', settingsTip: '设置',
+    dragTip: '按住拖动', quitTip: '关闭浮窗（下次从快捷方式打开）', complete: '完成', undo: '撤销完成',
+    inputHint: '直接说：下周五前买票', inputHintNoAi: '输入待办，可加日期：买票 @12-20',
+    working: '>>> 正在处理…', previewHead: '确认改期', added: 'ADDED', rescheduled: 'RESCHEDULED',
+    setTitle: '设置', firstRun: '第一次使用：选好 AI 模型和存储位置，点 SAVE 就能开始用。',
+    language: '界面语言', storage: '数据存在哪', storageLocal: '只存在这台电脑（默认）', storageGoogle: 'Google Tasks（手机同步）',
+    googleFile: 'OAuth 客户端文件（.json）', choose: '选择…', connect: '连接 Google', connecting: '请在浏览器里完成授权…',
+    connected: '已授权', notConnected: '未授权',
+    googleHelp: '需要自己在 Google Cloud 建一个 OAuth 客户端，步骤见 README。',
+    ai: 'AI 模型', aiNone: '不用 AI（只认 @日期 写法）', baseUrl: 'Base URL', model: '模型名', apiKey: 'API key',
+    keySaved: hint => `已保存 ••••${hint}，留空则不改`, keyNew: '粘贴你的 API key', keyOptional: '本地模型一般不用填',
+    baseOptional: '留空 = 官方地址', modelOptional: '留空 = Claude Code 默认模型',
+    clearKey: '删除这个厂商已保存的 key',
+    hintCli: '使用本机已登录的 Claude Code，不需要 key。', hintOllama: '先在本机运行 Ollama，并拉取上面的模型。',
+    hintNone: '不调用任何模型。日期用「事情 @月-日」的写法。', hintCustom: '任何兼容 OpenAI Chat Completions 的接口都可以，例如 LM Studio、Groq、vLLM。',
+    privacy: '你输入的待办文字会发给所选的 AI 厂商。API key 用 Windows 加密存在本机，界面里拿不到明文。',
+    test: 'TEST', save: 'SAVE', cancel: 'CANCEL', testing: '测试中…',
+    testOk: (reply, s) => `连通（${s} 秒）：${reply}`, testOff: '没选 AI，无需测试', saved: '已保存',
+  },
+  en: {
+    groups: { late: 'Overdue', today: 'Today', week: 'Next 7 days', later: 'Later', nodate: 'No date' },
+    done: 'Done', moreDone: n => `${n} older completed tasks not shown`, fold: 'Click to fold', unfold: 'Click to unfold',
+    empty: 'No tasks yet. Type a sentence above, e.g. "send report by Friday" or "buy milk @12-20".',
+    tileTip: 'Click to open, or hold to drag', hideTip: 'Hide to tray', collapseTip: 'Collapse', syncTip: 'Refresh', settingsTip: 'Settings',
+    dragTip: 'Hold to drag', quitTip: 'Close (reopen from the shortcut)', complete: 'Complete', undo: 'Mark not done',
+    inputHint: 'Just say it: buy tickets by next Fri', inputHintNoAi: 'Type a task, add a date like: tickets @12-20',
+    working: '>>> Working…', previewHead: 'Confirm new dates', added: 'ADDED', rescheduled: 'RESCHEDULED',
+    setTitle: 'Settings', firstRun: 'First run: pick an AI model and where to store tasks, then click SAVE.',
+    language: 'Language', storage: 'Where tasks are stored', storageLocal: 'This computer only (default)', storageGoogle: 'Google Tasks (syncs to phone)',
+    googleFile: 'OAuth client file (.json)', choose: 'Choose…', connect: 'Connect Google', connecting: 'Finish signing in in your browser…',
+    connected: 'Authorized', notConnected: 'Not authorized',
+    googleHelp: 'You need your own OAuth client from Google Cloud. See the README for the steps.',
+    ai: 'AI model', aiNone: 'No AI (only the @date shorthand)', baseUrl: 'Base URL', model: 'Model', apiKey: 'API key',
+    keySaved: hint => `Saved ••••${hint}. Leave blank to keep it`, keyNew: 'Paste your API key', keyOptional: 'Usually not needed for local models',
+    baseOptional: 'Blank = official endpoint', modelOptional: 'Blank = Claude Code default model',
+    clearKey: "Delete this provider's saved key",
+    hintCli: 'Uses the Claude Code you are already signed in to. No key needed.', hintOllama: 'Start Ollama on this computer and pull the model above first.',
+    hintNone: 'No model is called. Add dates as "task @MM-DD".', hintCustom: 'Any OpenAI Chat Completions compatible API works, e.g. LM Studio, Groq, vLLM.',
+    privacy: 'The task text you type is sent to the AI provider you pick. Your API key is encrypted on this computer and never shown in the UI.',
+    test: 'TEST', save: 'SAVE', cancel: 'CANCEL', testing: 'Testing…',
+    testOk: (reply, s) => `Connected (${s}s): ${reply}`, testOff: 'No AI selected, nothing to test', saved: 'Saved',
+  },
+}
+
+const REFRESH_MS = 5 * 60 * 1000
+const RETRY_MS = 15 * 1000
+const SOON_DAYS = 3
+const DONE_SHOWN = 15
+const DRAG_MIN_PX = 4
+const DRAG_SETTLE_MS = 40
+const GROUPS = ['late', 'today', 'week', 'later', 'nodate']
+
+const $ = id => document.getElementById(id)
+const state = {
+  tasks: [], today: '', openId: '', isAdding: false, message: '', isBad: false, hasSynced: false,
+  syncedAt: '', isDoneOpen: false, language: 'zh', hasAi: false, settings: null, isSettingsOpen: false,
+}
+let retry = null
+const S = () => STRINGS[state.language]
+
+const el = (tag, className, text) => {
+  const node = document.createElement(tag)
+  if (className) node.className = className
+  if (text !== undefined) node.textContent = text
+  return node
+}
+
+// Fill every element marked data-text / data-title / data-placeholder with the current language.
+function applyLanguage(language) {
+  state.language = STRINGS[language] ? language : 'en'
+  document.documentElement.lang = state.language
+  document.querySelectorAll('[data-text]').forEach(node => { node.textContent = S()[node.dataset.text] })
+  document.querySelectorAll('[data-title]').forEach(node => { node.title = S()[node.dataset.title] })
+  $('input').placeholder = state.hasAi ? S().inputHint : S().inputHintNoAi
+}
+
+// ---------- task list ----------
+const daysUntil = due => Math.round((Date.parse(due) - Date.parse(state.today)) / 86400000)
+
+// Tasks due within SOON_DAYS (including overdue) get the whole row highlighted.
+const isSoon = task => Boolean(task.due) && daysUntil(task.due) <= SOON_DAYS
+
+const groupOf = task => {
+  if (!task.due) return 'nodate'
+  const days = daysUntil(task.due)
+  return days < 0 ? 'late' : days === 0 ? 'today' : days <= 7 ? 'week' : 'later'
+}
+
+// Display only: "! Work: send report" shows a flag, a "Work" tag and "send report". The stored title is unchanged.
+const splitTitle = raw => {
+  const text = raw.replace(/^!\s*/u, '')
+  const match = text.match(/^([^\s：·:]{1,6})\s*(?:[：·]|:(?=\s))\s*(.+)$/su)
+  return { isFlagged: text !== raw, tag: match ? match[1] : '', title: match ? match[2] : text }
+}
+
+const showStatus = (message, isBad = false) => {
+  state.message = message
+  state.isBad = isBad
+  renderStatus()
+}
+
+function renderStatus() {
+  const status = $('status')
+  const text = state.isAdding ? S().working : state.message
+  status.hidden = !text
+  status.textContent = text
+  status.className = state.isAdding ? 'busy' : state.isBad ? 'bad' : ''
+}
+
+function bar(name, count, isUrgent) {
+  const node = el('div', isUrgent ? 'bar urgent' : 'bar')
+  node.append(el('span', '', `/// ${name}`), el('i', '', String(count).padStart(2, '0')))
+  return node
+}
+
+function openRow(task) {
+  const shown = splitTitle(task.title)
+  const row = el('div', isSoon(task) ? 'row soon' : 'row')
+  const box = el('button', 'box', '✓')
+  box.title = S().complete
+  box.onclick = () => setStatus(task, 'completed')
+
+  const title = el('button', task.notes ? 'title has-notes' : 'title', shown.title)
+  if (task.notes) title.onclick = () => { state.openId = state.openId === task.id ? '' : task.id; render() }
+  else title.style.cursor = 'default'
+
+  const days = task.due ? daysUntil(task.due) : null
+  const due = el('span', task.due ? (days <= SOON_DAYS ? 'due soon' : 'due') : 'due nodate', task.due ? task.due.slice(5) : '--')
+  row.append(box, el('span', 'flag', shown.isFlagged ? '!' : ''), el('span', 'tag', shown.tag), title, due)
+  if (state.openId === task.id && task.notes) row.append(el('div', 'notes', task.notes))
+  return row
+}
+
+function doneRow(task) {
+  const row = el('div', 'row done')
+  const box = el('button', 'box', '✓')
+  box.title = S().undo
+  box.onclick = () => setStatus(task, 'needsAction')
+  row.append(box, el('span', 'title', splitTitle(task.title).title))
+  return row
+}
+
+function render() {
+  const open = state.tasks.filter(task => task.status === 'needsAction')
+    .sort((a, b) => (a.due || '9').localeCompare(b.due || '9') || a.title.localeCompare(b.title))
+  const done = state.tasks.filter(task => task.status !== 'needsAction')
+    .sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''))
+  const count = name => open.filter(task => groupOf(task) === name).length
+  const late = count('late')
+
+  $('tile-count').textContent = state.hasSynced ? open.length : '-'
+  if (state.hasSynced) pywebview.api.set_count(open.length)
+  $('tile').className = late > 0 ? 'alert' : ''
+  $('open').textContent = open.length
+  $('week').textContent = count('today') + count('week')
+  $('late').textContent = late
+  $('late-cell').className = late > 0 ? 'stat hot' : 'stat'
+
+  const list = $('list')
+  const scroll = list.scrollTop
+  list.replaceChildren()
+  if (state.hasSynced && !state.tasks.length) list.append(el('div', 'empty', S().empty))
+  for (const name of GROUPS) {
+    const rows = open.filter(task => groupOf(task) === name)
+    if (!rows.length) continue
+    list.append(bar(S().groups[name], rows.length, name === 'late' || name === 'today'), ...rows.map(openRow))
+  }
+  if (done.length) {
+    const doneBar = bar(`${state.isDoneOpen ? '▾' : '▸'} ${S().done}`, done.length, false)
+    doneBar.classList.add('foldable')
+    doneBar.title = state.isDoneOpen ? S().fold : S().unfold
+    doneBar.onclick = () => { state.isDoneOpen = !state.isDoneOpen; render() }
+    list.append(doneBar)
+    if (state.isDoneOpen) {
+      list.append(...done.slice(0, DONE_SHOWN).map(doneRow))
+      if (done.length > DONE_SHOWN) list.append(el('div', 'row', S().moreDone(done.length - DONE_SHOWN)))
+    }
+  }
+  list.scrollTop = scroll
+  renderStatus()
+}
+
+async function refresh() {
+  clearTimeout(retry)
+  const reply = await pywebview.api.list_tasks()
+  if (reply.ok) {
+    state.tasks = reply.tasks
+    state.today = reply.today
+    state.hasSynced = true
+    state.syncedAt = reply.time
+    $('synced').textContent = `LAST SYNC ${state.syncedAt}`
+    if (state.isBad) showStatus('')
+  } else {
+    showStatus(`!! ${reply.error}`, true)
+    retry = setTimeout(refresh, RETRY_MS)
+  }
+  render()
+}
+
+// Optimistic: the row moves immediately and moves back if saving fails.
+async function setStatus(task, status) {
+  const previous = task.status
+  task.status = status
+  task.completedAt = status === 'completed' ? new Date().toISOString() : ''
+  render()
+  const reply = await pywebview.api.set_status(task.id, status)
+  if (!reply.ok) {
+    task.status = previous
+    showStatus(`!! ${reply.error}`, true)
+    render()
+  }
+}
+
+function showPreview(changes) {
+  $('preview').hidden = !changes
+  if (!changes) return
+  $('preview-head').replaceChildren(el('span', '', `/// ${S().previewHead}`), el('i', '', String(changes.length).padStart(2, '0')))
+  $('preview-list').replaceChildren(...changes.map(change => {
+    const row = el('div', 'change')
+    row.append(
+      el('span', '', splitTitle(change.title).title),
+      el('b', '', `${change.oldDue ? change.oldDue.slice(5) : '--'} > ${change.due.slice(5)}`),
+    )
+    return row
+  }))
+}
+
+async function add(text) {
+  state.isAdding = true
+  showPreview(null)
+  state.message = ''
+  renderStatus()
+  const reply = await pywebview.api.add(text)
+  state.isAdding = false
+  if (!reply.ok) {
+    showStatus(`!! ${reply.error}`, true)
+  } else if (reply.preview) {
+    renderStatus()
+    showPreview(reply.preview)
+  } else {
+    if (reply.added) showStatus(`${S().added} ${reply.added}`)
+    $('input').value = ''
+    await refresh()
+  }
+}
+
+async function confirmReschedule() {
+  showPreview(null)
+  state.isAdding = true
+  renderStatus()
+  const reply = await pywebview.api.confirm_reschedule()
+  state.isAdding = false
+  if (!reply.ok) {
+    showStatus(`!! ${reply.error}`, true)
+  } else {
+    $('input').value = ''
+    showStatus(`${S().rescheduled} ${reply.done}`)
+  }
+  await refresh()
+}
+
+function cancelReschedule() {
+  pywebview.api.cancel_reschedule()
+  showPreview(null)
+}
+
+// ---------- settings page ----------
+const presetOf = id => state.settings.presets.find(preset => preset.id === id)
+
+function setResult(text, kind = '') {
+  const result = $('set-result')
+  result.hidden = !text
+  result.textContent = text
+  result.className = kind
+}
+
+// Show only the fields the chosen provider uses, with matching hints.
+function renderPresetFields(fillDefaults) {
+  const preset = presetOf($('set-preset').value)
+  const saved = state.settings
+  if (fillDefaults) {
+    const isSaved = preset.id === saved.preset
+    $('set-base-url').value = isSaved ? saved.baseUrl : preset.base_url
+    $('set-model').value = isSaved ? saved.model : preset.model
+    $('set-key').value = ''
+    $('set-clear-key').checked = false
+  }
+  const provider = preset.provider
+  $('field-base').hidden = provider === 'none' || provider === 'claude-cli'
+  $('field-model').hidden = provider === 'none'
+  $('field-key').hidden = provider === 'none' || provider === 'claude-cli'
+  $('set-base-url').placeholder = provider === 'anthropic' ? S().baseOptional : ''
+  $('set-model').placeholder = provider === 'claude-cli' ? S().modelOptional : ''
+  const hint = saved.keyHints[preset.id]
+  $('set-key').placeholder = hint ? S().keySaved(hint) : preset.key ? S().keyNew : S().keyOptional
+  $('clear-key-row').hidden = !hint
+  const hints = { none: S().hintNone, 'claude-cli': S().hintCli, ollama: S().hintOllama, custom: S().hintCustom }
+  $('preset-hint').textContent = hints[preset.id] || ''
+  $('preset-hint').hidden = !hints[preset.id]
+}
+
+function renderGoogle() {
+  $('google-box').hidden = $('set-backend').value !== 'google'
+  $('google-state').textContent = state.settings.googleConnected ? S().connected : S().notConnected
+}
+
+function fillSettings() {
+  const saved = state.settings
+  $('set-language').value = saved.language
+  $('set-backend').value = saved.backend
+  $('set-google-file').value = saved.googleClientSecret
+  $('set-preset').replaceChildren(...saved.presets.map(preset => {
+    const option = el('option', '', preset.id === 'none' ? S().aiNone : preset.label)
+    option.value = preset.id
+    return option
+  }))
+  $('set-preset').value = saved.preset
+  $('set-first').hidden = saved.configured
+  renderPresetFields(true)
+  renderGoogle()
+  setResult(saved.aiError ? `!! ${saved.aiError}` : '', saved.aiError ? 'bad' : '')
+}
+
+function readForm() {
+  return {
+    language: $('set-language').value,
+    backend: $('set-backend').value,
+    googleClientSecret: $('set-google-file').value,
+    preset: $('set-preset').value,
+    baseUrl: $('set-base-url').value,
+    model: $('set-model').value,
+    apiKey: $('set-key').value,
+    clearKey: $('set-clear-key').checked,
+  }
+}
+
+async function openSettings(isOpen) {
+  state.isSettingsOpen = isOpen
+  $('gear').classList.toggle('on', isOpen)
+  $('settings').hidden = !isOpen
+  $('main-view').hidden = isOpen
+  $('list').hidden = isOpen
+  if (isOpen) {
+    state.settings = await pywebview.api.get_settings()
+    fillSettings()
+  } else {
+    $('input').focus()
+  }
+}
+
+async function testSettings() {
+  setResult(S().testing)
+  const reply = await pywebview.api.test_ai(readForm())
+  if (!reply.ok) setResult(`!! ${reply.error}`, 'bad')
+  else if (!reply.reply) setResult(S().testOff)
+  else setResult(S().testOk(reply.reply, reply.seconds), 'good')
+}
+
+async function saveSettings() {
+  const reply = await pywebview.api.save_settings(readForm())
+  if (!reply.ok) { setResult(`!! ${reply.error}`, 'bad'); return }
+  applySettings(reply.settings)
+  await openSettings(false)
+  showStatus(S().saved)
+  await refresh()
+}
+
+async function pickGoogleFile() {
+  const path = await pywebview.api.pick_client_secret()
+  if (path) $('set-google-file').value = path
+}
+
+async function connectGoogle() {
+  setResult(S().connecting)
+  const reply = await pywebview.api.connect_google($('set-google-file').value)
+  if (!reply.ok) { setResult(`!! ${reply.error}`, 'bad'); return }
+  state.settings.googleConnected = true
+  renderGoogle()
+  setResult(S().connected, 'good')
+}
+
+// Remember language and whether AI is on, which changes the input placeholder.
+function applySettings(settings) {
+  state.settings = settings
+  state.hasAi = settings.preset !== 'none' && !settings.aiError
+  applyLanguage(settings.language)
+}
+
+// ---------- window ----------
+async function setExpanded(isExpanded) {
+  await pywebview.api.set_expanded(isExpanded)
+  $('tile').hidden = isExpanded
+  $('panel').hidden = !isExpanded
+  if (isExpanded && !state.isSettingsOpen) { $('input').focus(); refresh() }
+}
+
+// start_drag moves the window while the button is held. It may only start after the button was
+// released, so JS also measures the distance: any movement is applied and never counted as a click.
+async function drag(down) {
+  let up = null
+  window.addEventListener('mouseup', event => { up = event }, { once: true })
+  const { moved } = await pywebview.api.start_drag()
+  if (moved) return true
+  await new Promise(resolve => setTimeout(resolve, DRAG_SETTLE_MS))
+  const dx = up ? up.screenX - down.screenX : 0
+  const dy = up ? up.screenY - down.screenY : 0
+  if (Math.abs(dx) < DRAG_MIN_PX && Math.abs(dy) < DRAG_MIN_PX) return false
+  await pywebview.api.move_by(dx * devicePixelRatio, dy * devicePixelRatio)
+  return true
+}
+
+$('tile-main').onmousedown = async event => {
+  if (event.button === 0 && !(await drag(event))) setExpanded(true)
+}
+$('stats').onmousedown = event => { if (event.button === 0) drag(event) }
+$('tile-hide').onclick = () => pywebview.api.hide_to_tray()
+$('hide').onclick = () => pywebview.api.hide_to_tray()
+$('collapse').onclick = () => setExpanded(false)
+$('sync').onclick = refresh
+$('gear').onclick = () => openSettings(!state.isSettingsOpen)
+$('quit').onclick = () => pywebview.api.quit()
+$('preview-ok').onclick = confirmReschedule
+$('preview-cancel').onclick = cancelReschedule
+$('input').onkeydown = event => {
+  if (event.key === 'Enter' && !event.isComposing && !state.isAdding && event.target.value.trim()) add(event.target.value)
+  if (event.key === 'Escape') setExpanded(false)
+}
+$('set-preset').onchange = () => renderPresetFields(true)
+$('set-backend').onchange = renderGoogle
+$('set-google-pick').onclick = pickGoogleFile
+$('set-google-connect').onclick = connectGoogle
+$('set-test').onclick = testSettings
+$('set-save').onclick = saveSettings
+$('set-cancel').onclick = () => openSettings(false)
+
+window.addEventListener('pywebviewready', async () => {
+  applySettings(await pywebview.api.get_settings())
+  const isExpanded = await pywebview.api.start_expanded()
+  $('tile').hidden = isExpanded
+  $('panel').hidden = !isExpanded
+  await refresh()
+  if (!state.settings.configured) await openSettings(true)
+  setInterval(refresh, REFRESH_MS)
+})
+</script>
+</body>
+</html>
