@@ -15,6 +15,7 @@ A small always-on-top to-do widget for Windows that understands plain sentences 
 - Type `push everything due today to tomorrow` and it shows which tasks would move; nothing changes until you click **CONFIRM**.
 - Groups tasks into Overdue / Today / Next 7 days / Later / No date, and highlights anything due within 3 days.
 - Stores tasks on your computer by default, or in **Google Tasks** if you want them on your phone too.
+- Optional [phone app](mobile/README.md): the same list on your phone's home screen, with your upcoming calendar events. Works with the computer off.
 - Chinese and English interface.
 
 ## Requirements
@@ -83,6 +84,10 @@ Taskling then reads and writes your default Google Tasks list (**My Tasks**), so
 
 Install the Google packages first (answer **Y** in `install.bat`). If you skipped it, run `install.bat` again.
 
+## Phone app (optional)
+
+With Google Tasks sync on, you can also put the same list on your phone. [`mobile/`](mobile/README.md) is a small web app you install to your home screen, backed by a Google Apps Script that runs in your own Google account. It shows your tasks plus one-off calendar events for the next 14 days, lets you tick tasks off and add `task @MM-DD`, and keeps the last data for offline use. Setup takes about 15 minutes; see [mobile/README.md](mobile/README.md).
+
 ## Privacy and security
 
 - **Your tasks stay on your computer** in `%LOCALAPPDATA%\Taskling\tasks.json`, unless you choose Google Tasks.
@@ -123,6 +128,7 @@ Known limits: Windows only. Tasks can't be edited or deleted inside Taskling yet
 | `i18n.py` | Python-side messages in both languages |
 | `shortcuts.py`, `icon.py` | Shortcuts and the icon, used by the installer |
 | `test_taskling.py` | Self-tests: `.venv\Scripts\python.exe test_taskling.py` (no network or key needed) |
+| `mobile/` | The phone app and its Apps Script backend. Self-test: `node mobile/test_code_gs.js` |
 
 Run from source with `.venv\Scripts\python.exe taskling.py --expanded`. Set the `TASKLING_HOME` environment variable to use a different data folder.
 

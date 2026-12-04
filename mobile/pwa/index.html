@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0A0A0A">
+<meta name="referrer" content="no-referrer">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<title>Taskling</title>
+<style>
+  :root {
+    --ink: #0A0A0A; --raised: #1A1A1A; --line: #2E2E2E;
+    --text: #EAEAEA; --muted: #8C8C8C; --orange: #FF6A00;
+    --body: KaiTi, "楷体", STKaiti, "LXGW WenKai", serif;
+    --mono: Consolas, "Roboto Mono", "Noto Sans Mono", monospace;
+  }
+  html[lang="en"] { --body: system-ui, Roboto, "Segoe UI", Arial, sans-serif; }
+  * { box-sizing: border-box; margin: 0; padding: 0; border-radius: 0; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; background: var(--ink); color: var(--text); font: 16px/1.4 var(--body); }
+  body { display: flex; flex-direction: column; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  button, select { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px solid var(--orange); outline-offset: -1px; }
+
+  #panel, #setup { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 2px solid var(--orange); }
+  #head { display: flex; border-bottom: 1px solid var(--line); }
+  #stats { flex: 1; display: flex; }
+  .stat { flex: 1; padding: 6px 10px; border-right: 1px solid var(--line); }
+  .stat small { display: block; font: 11px var(--mono); letter-spacing: .08em; color: var(--muted); }
+  .stat b { font: bold 26px/1.1 var(--mono); color: var(--text); }
+  .stat.hot b { color: var(--orange); }
+  #sync { min-width: 52px; font: 20px var(--mono); color: var(--orange); }
+  #sync:active, #sync.busy { background: var(--orange); color: var(--ink); }
+
+  #add { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  #add span { font: bold 14px var(--mono); color: var(--orange); }
+  #input { flex: 1; min-width: 0; padding: 6px 0; background: none; border: 0; color: var(--text); font: 16px var(--body); outline: none !important; }
+  #input::placeholder { color: var(--muted); }
+  #add-go { min-width: 40px; min-height: 36px; font: bold 18px var(--mono); color: var(--orange); border: 1px solid var(--line); }
+  #add-go:active { background: var(--orange); color: var(--ink); }
+  #status { padding: 4px 10px; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+  #status.busy { color: var(--orange); }
+  #status.bad { color: var(--ink); background: var(--orange); font-weight: bold; }
+
+  #list { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+  .bar { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; padding: 5px 10px; background: var(--raised); color: var(--orange); font-weight: bold; font-size: 15px; }
+  .bar i { font: bold 13px var(--mono); }
+  .bar.urgent { background: var(--orange); color: var(--ink); }
+  .bar.foldable { cursor: pointer; user-select: none; }
+  .row { display: grid; grid-template-columns: 26px 10px 40px 1fr auto; column-gap: 6px; align-items: start; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+  .row.soon { background: rgba(255, 106, 0, 0.14); box-shadow: inset 3px 0 0 var(--orange); }
+  .mark { width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; font: bold 15px/1 var(--mono); color: var(--orange); }
+  .row.event .tag { color: var(--orange); }
+  /* The box is 22px; ::after widens the tap area so it is easy to hit with a finger. */
+  .box { position: relative; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; border: 2px solid var(--orange); font: bold 14px/1 var(--mono); color: transparent; }
+  .box::after { content: ""; position: absolute; inset: -10px; }
+  .box:active { background: var(--orange); color: var(--ink); }
+  .flag { font: bold 15px var(--mono); color: var(--orange); }
+  .tag { font: 11px/22px var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; }
+  .title { text-align: left; overflow-wrap: anywhere; line-height: 22px; }
+  .has-notes { text-decoration: underline dotted var(--muted); text-underline-offset: 4px; }
+  .due { font: bold 13px/22px var(--mono); color: #FFFFFF; margin-left: 6px; padding: 0 6px; background: #3A3A3A; }
+  .due.soon { background: #6E6E6E; }
+  .due.nodate { font-weight: normal; color: var(--muted); background: none; margin-left: 0; padding-left: 4px; }
+  .due-cell { display: flex; flex-direction: column; align-items: stretch; }
+  .weekday { margin-left: 6px; font: 13px/18px var(--body); color: var(--muted); text-align: center; }
+  .notes { grid-column: 4 / -1; margin-top: 4px; font-size: 14px; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+  .row.done { grid-template-columns: 26px 1fr; color: var(--muted); }
+  .row.more, .row.empty { display: block; font-size: 13px; color: var(--muted); }
+  .row.done .box { border-color: var(--muted); background: var(--muted); color: var(--ink); }
+  .row.done .title { text-decoration: line-through; }
+  #foot { display: flex; justify-content: space-between; align-items: center; padding: 4px 10px; font: 11px var(--mono); color: var(--muted); border-top: 1px solid var(--line); }
+  #foot button { padding: 4px 0 4px 12px; }
+
+  #setup { padding: 16px; gap: 12px; overflow-y: auto; }
+  #setup h1 { font: bold 18px var(--body); color: var(--orange); }
+  #setup p { font-size: 14px; color: var(--muted); }
+  #setup label { font: 12px var(--mono); color: var(--muted); letter-spacing: .06em; }
+  #setup input, #setup select { width: 100%; padding: 8px; background: var(--raised); border: 1px solid var(--line); color: var(--text); font: 14px var(--mono); }
+  #setup-actions { display: flex; gap: 8px; }
+  #setup-actions button { flex: 1; padding: 10px 0; font: bold 14px var(--mono); color: var(--orange); border: 1px solid var(--orange); }
+  #setup-actions button:active { background: var(--orange); color: var(--ink); }
+  #setup-error { color: var(--orange); font-size: 14px; }
+</style>
+</head>
+<body>
+<form id="setup" hidden>
+  <h1 data-text="setupTitle"></h1>
+  <p data-text="setupHelp"></p>
+  <label for="setup-url" data-text="urlLabel"></label>
+  <input id="setup-url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec">
+  <label for="setup-token" data-text="tokenLabel"></label>
+  <input id="setup-token" type="password" autocomplete="off" spellcheck="false">
+  <label for="setup-language" data-text="languageLabel"></label>
+  <select id="setup-language"><option value="zh">中文</option><option value="en">English</option></select>
+  <div id="setup-error" hidden></div>
+  <div id="setup-actions"><button type="submit">SAVE</button><button type="button" id="setup-cancel">CANCEL</button></div>
+</form>
+
+<div id="panel" hidden>
+  <div id="head">
+    <div id="stats">
+      <div class="stat hot"><small>OPEN</small><b id="open">-</b></div>
+      <div class="stat"><small>7 DAYS</small><b id="week">-</b></div>
+      <div class="stat" id="late-cell"><small>OVERDUE</small><b id="late">-</b></div>
+    </div>
+    <button id="sync" data-title="syncTip">↻</button>
+  </div>
+  <form id="add"><span>&gt;&gt;&gt;</span><input id="input" autocomplete="off" enterkeyhint="done"><button id="add-go" type="submit" data-title="addTip">+</button></form>
+  <div id="status" hidden></div>
+  <div id="list"></div>
+  <div id="foot"><span id="synced">LOADING…</span><button id="settings" type="button" data-title="settingsTip">SET</button></div>
+</div>
+
+<script>
+// ---------- UI strings ----------
+// Codes the backend sends (see Code.gs) are translated through `errors`.
+const STRINGS = {
+  zh: {
+    groups: { late: '逾期', today: '今天', week: '7 天内', later: '以后', nodate: '无日期' },
+    weekdays: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'],
+    done: '已完成', moreDone: n => `另有 ${n} 条较早完成的未显示`,
+    empty: '还没有待办。在上面输入，比如「买牛奶 @12-20」',
+    inputHint: '买牛奶 @12-20', syncTip: '刷新', addTip: '新增', settingsTip: '改网址、口令或语言',
+    complete: '完成', undo: '撤销完成', event: '日历活动', eventTag: '日程', working: '>>> 正在处理…', added: 'ADDED',
+    setupTitle: '/// 连接后台', setupHelp: '每台设备只填一次，存在这台设备上，不会上传到别处。',
+    urlLabel: 'APPS SCRIPT 网址（以 /exec 结尾）', tokenLabel: '口令', languageLabel: '界面语言',
+    badUrl: '网址不对：应该是 https://script.google.com/macros/s/…/exec', shortToken: '口令太短，请从 Apps Script 执行日志里完整复制',
+    tokenRejected: '口令不对或已经作废，请重新填',
+    errors: {
+      NO_CONFIG: '还没连接后台', OFFLINE: '没有网络', UNREACHABLE: '连不上后台（检查部署的访问权限是不是「任何人」）',
+      TOKEN: '口令不对', BAD_REQUEST: '请求格式不对', UNKNOWN_ACTION: '后台不认识这个操作，可能要更新 Code.gs',
+      BAD_STATUS: '状态不对', BAD_ID: '任务 id 不对', RESCHEDULE: '手机版还不会改期，请在电脑上的 Taskling 里改',
+      DATE_IN_TEXT: '按原文存了。要加日期请写「事情 @12-20」',
+    },
+  },
+  en: {
+    groups: { late: 'Overdue', today: 'Today', week: 'Next 7 days', later: 'Later', nodate: 'No date' },
+    weekdays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+    done: 'Done', moreDone: n => `${n} older completed tasks not shown`,
+    empty: 'No tasks yet. Type one above, e.g. "buy milk @12-20".',
+    inputHint: 'buy milk @12-20', syncTip: 'Refresh', addTip: 'Add', settingsTip: 'Change URL, token or language',
+    complete: 'Complete', undo: 'Mark not done', event: 'Calendar event', eventTag: 'event', working: '>>> Working…', added: 'ADDED',
+    setupTitle: '/// Connect your backend', setupHelp: 'Fill this in once per device. It stays on this device and is not sent anywhere else.',
+    urlLabel: 'APPS SCRIPT URL (ends with /exec)', tokenLabel: 'Token', languageLabel: 'Language',
+    badUrl: 'That URL looks wrong. It should be https://script.google.com/macros/s/…/exec', shortToken: 'Token too short. Copy the whole line from the Apps Script execution log',
+    tokenRejected: 'The token is wrong or was replaced. Enter it again',
+    errors: {
+      NO_CONFIG: 'Not connected yet', OFFLINE: 'No network', UNREACHABLE: 'Can\'t reach the backend (check the deployment\'s access is set to "Anyone")',
+      TOKEN: 'Wrong token', BAD_REQUEST: 'Malformed request', UNKNOWN_ACTION: 'The backend doesn\'t know this action. Update Code.gs',
+      BAD_STATUS: 'Invalid status', BAD_ID: 'Invalid task id', RESCHEDULE: 'Rescheduling isn\'t available on the phone. Use Taskling on your computer',
+      DATE_IN_TEXT: 'Saved as typed. To add a date, write "task @12-20"',
+    },
+  },
+}
+
+const REFRESH_MS = 5 * 60 * 1000
+const RETRY_MS = 15 * 1000
+const SOON_DAYS = 3
+const DONE_SHOWN = 15
+const GROUPS = ['late', 'today', 'week', 'later', 'nodate']
+// The token is only ever sent to a URL of this shape, so a typo can't leak it to another site.
+const BACKEND = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/
+const CONFIG_KEY = 'taskling.config'
+const CACHE_KEY = 'taskling.cache'
+const LANGUAGE_KEY = 'taskling.language'
+
+const $ = id => document.getElementById(id)
+const state = {
+  tasks: [], events: [], today: '', openId: '', isAdding: false, message: '', isBad: false, hasSynced: false,
+  syncedAt: '', eventsError: '', isLoadingEvents: false, isDoneOpen: false, isOffline: false, isRefreshing: false,
+  language: 'en',
+}
+let retry = null
+const S = () => STRINGS[state.language]
+const errorText = code => S().errors[code] || code
+
+const readJson = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) || fallback } catch { return fallback } }
+let config = readJson(CONFIG_KEY, null)
+
+// Fill every element marked data-text / data-title with the current language.
+function applyLanguage(language) {
+  state.language = STRINGS[language] ? language : 'en'
+  document.documentElement.lang = state.language
+  document.querySelectorAll('[data-text]').forEach(node => { node.textContent = S()[node.dataset.text] })
+  document.querySelectorAll('[data-title]').forEach(node => { node.title = S()[node.dataset.title] })
+  $('input').placeholder = S().inputHint
+  $('setup-language').value = state.language
+}
+
+// Saved choice first, otherwise the phone's language.
+const startLanguage = () => localStorage.getItem(LANGUAGE_KEY) || (/^zh\b/i.test(navigator.language) ? 'zh' : 'en')
+
+// ---------- talking to the backend ----------
+
+async function call(action, args) {
+  if (!config) return { ok: false, error: 'NO_CONFIG' }
+  let reply
+  try {
+    // No Content-Type header: the body goes as text/plain, a "simple" cross-site request
+    // with no CORS preflight. Apps Script can't answer a preflight, so this matters.
+    const response = await fetch(config.url, { method: 'POST', body: JSON.stringify({ token: config.token, action, args }) })
+    reply = await response.json()
+  } catch {
+    // Also lands here when Google answers with a sign-in page instead of JSON,
+    // which is what happens if the deployment's access isn't "Anyone".
+    return { ok: false, offline: true, error: navigator.onLine ? 'UNREACHABLE' : 'OFFLINE' }
+  }
+  if (reply.auth === false) showSetup(S().tokenRejected)
+  return reply
+}
+
+const api = {
+  list_tasks: () => call('list_tasks'),
+  // Open tasks go along so the backend can hide calendar events that repeat a task.
+  list_events: () => call('list_events', { tasks: state.tasks.filter(task => task.status === 'needsAction').map(({ title, due }) => ({ title, due })) }),
+  set_status: (id, status) => call('set_status', { id, status }),
+  add: text => call('add', { text }),
+}
+
+// ---------- task list (same rules as Taskling's ui.html) ----------
+
+const el = (tag, className, text) => {
+  const node = document.createElement(tag)
+  if (className) node.className = className
+  if (text !== undefined) node.textContent = text
+  return node
+}
+
+const daysUntil = due => Math.round((Date.parse(due) - Date.parse(state.today)) / 86400000)
+
+// Items due within SOON_DAYS (including overdue) get the whole row highlighted.
+const isSoon = item => Boolean(item.due) && daysUntil(item.due) <= SOON_DAYS
+
+const groupOf = item => {
+  if (!item.due) return 'nodate'
+  const days = daysUntil(item.due)
+  return days < 0 ? 'late' : days === 0 ? 'today' : days <= 7 ? 'week' : 'later'
+}
+
+// Display only: "! Work: send report" shows an orange "!", a small "Work" tag and "send report".
+const splitTitle = raw => {
+  const text = raw.replace(/^!\s*/u, '')
+  const match = text.match(/^([^\s：·:]{1,6})\s*(?:[：·]|:(?=\s))\s*(.+)$/su)
+  return { isFlagged: text !== raw, tag: match ? match[1] : '', title: match ? match[2] : text }
+}
+
+const showStatus = (message, isBad = false) => {
+  state.message = message
+  state.isBad = isBad
+  renderStatus()
+}
+
+function renderStatus() {
+  const status = $('status')
+  const text = state.isAdding ? S().working : state.message
+  status.hidden = !text
+  status.textContent = text
+  status.className = state.isAdding ? 'busy' : state.isBad ? 'bad' : ''
+}
+
+function bar(name, count, isUrgent) {
+  const node = el('div', isUrgent ? 'bar urgent' : 'bar')
+  node.append(el('span', '', `/// ${name}`), el('i', '', String(count).padStart(2, '0')))
+  return node
+}
+
+// Dates in the next 7 days also show the weekday underneath.
+function dueCell(item) {
+  if (!item.due) return el('span', 'due nodate', '--')
+  const badge = el('span', isSoon(item) ? 'due soon' : 'due', item.due.slice(5))
+  if (groupOf(item) !== 'week') return badge
+  const [year, month, day] = item.due.slice(0, 10).split('-').map(Number)
+  const cell = el('span', 'due-cell')
+  cell.append(badge, el('span', 'weekday', S().weekdays[new Date(year, month - 1, day).getDay()]))
+  return cell
+}
+
+// Tapping a title with notes opens them under the row.
+function titleButton(item, text) {
+  const title = el('button', item.notes ? 'title has-notes' : 'title', text)
+  if (item.notes) title.onclick = () => { state.openId = state.openId === item.id ? '' : item.id; render() }
+  else title.style.cursor = 'default'
+  return title
+}
+
+function openRow(task) {
+  const shown = splitTitle(task.title)
+  const row = el('div', isSoon(task) ? 'row soon' : 'row')
+  const box = el('button', 'box', '✓')
+  box.title = S().complete
+  box.onclick = () => setStatus(task, 'completed')
+  row.append(box, el('span', 'flag', shown.isFlagged ? '!' : ''), el('span', 'tag', shown.tag), titleButton(task, shown.title), dueCell(task))
+  if (state.openId === task.id && task.notes) row.append(el('div', 'notes', task.notes))
+  return row
+}
+
+function eventRow(event) {
+  const row = el('div', isSoon(event) ? 'row event soon' : 'row event')
+  const mark = el('span', 'mark', '◇')
+  mark.title = S().event
+  row.append(mark, el('span', 'flag', ''), el('span', 'tag', event.time || S().eventTag), titleButton(event, event.title), dueCell(event))
+  if (state.openId === event.id && event.notes) row.append(el('div', 'notes', event.notes))
+  return row
+}
+
+function doneRow(task) {
+  const row = el('div', 'row done')
+  const box = el('button', 'box', '✓')
+  box.title = S().undo
+  box.onclick = () => setStatus(task, 'needsAction')
+  row.append(box, el('span', 'title', splitTitle(task.title).title))
+  return row
+}
+
+function render() {
+  const open = state.tasks.filter(task => task.status === 'needsAction')
+  const done = state.tasks.filter(task => task.status !== 'needsAction')
+    .sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''))
+  const count = name => open.filter(task => groupOf(task) === name).length
+  const late = count('late')
+
+  $('open').textContent = state.hasSynced ? open.length : '-'
+  $('week').textContent = state.hasSynced ? count('today') + count('week') : '-'
+  $('late').textContent = state.hasSynced ? late : '-'
+  $('late-cell').className = late > 0 ? 'stat hot' : 'stat'
+
+  const list = $('list')
+  const scroll = list.scrollTop
+  list.replaceChildren()
+  // Tasks and calendar events share one list, sorted by date, then time, then title.
+  const items = [...open, ...state.events]
+    .sort((a, b) => (a.due || '9').localeCompare(b.due || '9') || (a.time || '').localeCompare(b.time || '') || a.title.localeCompare(b.title))
+  if (state.hasSynced && !items.length && !done.length) list.append(el('div', 'row empty', S().empty))
+  for (const name of GROUPS) {
+    const rows = items.filter(item => groupOf(item) === name)
+    if (!rows.length) continue
+    list.append(bar(S().groups[name], rows.length, name === 'late' || name === 'today'), ...rows.map(item => item.kind === 'event' ? eventRow(item) : openRow(item)))
+  }
+  if (done.length) {
+    const doneBar = bar(`${state.isDoneOpen ? '▾' : '▸'} ${S().done}`, done.length, false)
+    doneBar.classList.add('foldable')
+    doneBar.onclick = () => { state.isDoneOpen = !state.isDoneOpen; render() }
+    list.append(doneBar)
+    if (state.isDoneOpen) {
+      list.append(...done.slice(0, DONE_SHOWN).map(doneRow))
+      if (done.length > DONE_SHOWN) list.append(el('div', 'row more', S().moreDone(done.length - DONE_SHOWN)))
+    }
+  }
+  list.scrollTop = scroll
+  renderStatus()
+  renderSynced()
+}
+
+function renderSynced() {
+  const offline = state.isOffline ? ' · OFFLINE' : ''
+  $('synced').textContent = state.syncedAt ? `SYNC ${state.syncedAt}${offline}${state.eventsError ? ' · CAL ERR' : ''}` : 'LOADING…'
+  $('sync').className = state.isRefreshing ? 'busy' : ''
+}
+
+// ---------- data ----------
+
+// The last good reply is kept on the device: it shows at once on opening, and offline.
+function saveCache() {
+  localStorage.setItem(CACHE_KEY, JSON.stringify({ tasks: state.tasks, events: state.events, today: state.today, syncedAt: state.syncedAt }))
+}
+
+function loadCache() {
+  const cache = readJson(CACHE_KEY, null)
+  if (!cache) return
+  // Group by this device's today, so yesterday's cache doesn't push today's tasks into "Later".
+  const now = new Date()
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  Object.assign(state, { tasks: cache.tasks || [], events: cache.events || [], today, syncedAt: cache.syncedAt || '', hasSynced: true })
+}
+
+async function refresh() {
+  if (!config || state.isRefreshing) return
+  clearTimeout(retry)
+  state.isRefreshing = true
+  renderSynced()
+  const reply = await api.list_tasks()
+  state.isRefreshing = false
+  if (reply.ok) {
+    Object.assign(state, { tasks: reply.tasks, today: reply.today, hasSynced: true, syncedAt: reply.time, isOffline: false })
+    saveCache()
+    if (state.isBad) showStatus('')
+  } else {
+    state.isOffline = Boolean(reply.offline)
+    showStatus(`!! ${errorText(reply.error)}`, true)
+    // A rejected token won't fix itself; wait for the user to enter a new one.
+    if (reply.auth !== false) retry = setTimeout(refresh, RETRY_MS)
+  }
+  render()
+  if (reply.ok) refreshEvents()
+}
+
+async function refreshEvents() {
+  if (state.isLoadingEvents) return
+  state.isLoadingEvents = true
+  const reply = await api.list_events()
+  state.isLoadingEvents = false
+  if (reply.ok) {
+    state.events = reply.events
+    state.eventsError = ''
+    saveCache()
+  } else {
+    state.eventsError = reply.error
+  }
+  render()
+}
+
+// Ticks show at once; if the backend refuses, the tick is undone and the error shown.
+async function setStatus(task, status) {
+  const previous = task.status
+  task.status = status
+  task.completedAt = status === 'completed' ? new Date().toISOString() : ''
+  render()
+  const reply = await api.set_status(task.id, status)
+  if (!reply.ok) {
+    task.status = previous
+    showStatus(`!! ${errorText(reply.error)}`, true)
+  } else {
+    saveCache()
+  }
+  render()
+}
+
+async function add(text) {
+  state.isAdding = true
+  state.message = ''
+  renderStatus()
+  const reply = await api.add(text)
+  state.isAdding = false
+  if (!reply.ok) {
+    showStatus(`!! ${errorText(reply.error)}`, true)
+    return
+  }
+  if (reply.added) showStatus([`${S().added} ${reply.added}`, reply.hint ? errorText(reply.hint) : ''].filter(Boolean).join(' · '))
+  $('input').value = ''
+  await refresh()
+}
+
+// ---------- connection settings ----------
+
+// Setup link: …/#u=<url>&t=<token>. Browsers never send the part after # to the server,
+// and it is wiped from the address bar as soon as it has been read.
+function configFromLink() {
+  const params = new URLSearchParams(location.hash.slice(1))
+  if (!params.get('u') && !params.get('t')) return null
+  history.replaceState(null, '', location.pathname + location.search)
+  return { url: params.get('u') || '', token: params.get('t') || '' }
+}
+
+function showSetup(message) {
+  $('setup-url').value = config ? config.url : ''
+  $('setup-token').value = ''
+  $('setup-error').hidden = !message
+  $('setup-error').textContent = message || ''
+  $('setup-cancel').hidden = !config
+  $('setup').hidden = false
+  $('panel').hidden = true
+}
+
+function saveConfig(next) {
+  const url = next.url.trim()
+  const token = next.token.trim()
+  if (!BACKEND.test(url)) return S().badUrl
+  if (token.length < 32) return S().shortToken
+  config = { url, token }
+  localStorage.setItem(CONFIG_KEY, JSON.stringify(config))
+  return ''
+}
+
+function showPanel() {
+  $('setup').hidden = true
+  $('panel').hidden = false
+  render()
+  refresh()
+}
+
+$('setup-language').onchange = () => {
+  localStorage.setItem(LANGUAGE_KEY, $('setup-language').value)
+  applyLanguage($('setup-language').value)
+}
+$('setup').onsubmit = event => {
+  event.preventDefault()
+  // A blank token field keeps the saved token, so changing only the URL or language is easy.
+  const error = saveConfig({ url: $('setup-url').value, token: $('setup-token').value || (config ? config.token : '') })
+  if (error) { showSetup(error); return }
+  showPanel()
+}
+$('setup-cancel').onclick = showPanel
+$('settings').onclick = () => showSetup('')
+$('sync').onclick = refresh
+$('add').onsubmit = event => {
+  event.preventDefault()
+  const text = $('input').value
+  if (!state.isAdding && text.trim()) add(text)
+}
+// Refresh whenever the app comes back to the foreground.
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh() })
+// Tapping a setup link while the app is open only changes the # part, which doesn't reload the page.
+window.addEventListener('hashchange', start)
+
+function start() {
+  const linked = configFromLink()
+  if (linked) {
+    const error = saveConfig(linked)
+    if (error) { showSetup(error); return }
+  }
+  if (!config) { showSetup(''); return }
+  loadCache()
+  showPanel()
+}
+
+applyLanguage(startLanguage())
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js')
+setInterval(refresh, REFRESH_MS)
+start()
+</script>
+</body>
+</html>

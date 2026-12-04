@@ -15,6 +15,7 @@
 - 输入「今天的全部推到明天」，会先列出要改哪些日期，点 **CONFIRM** 才真正修改。
 - 按 逾期 / 今天 / 7 天内 / 以后 / 无日期 分组，3 天内到期的整行高亮。
 - 默认存在本机；想在手机上也看到，可以改存到 **Google Tasks**。
+- 可选的[手机版](mobile/README.zh-CN.md)：同一份待办装到手机主屏幕上，还能看到接下来的日历活动。电脑关机也能用。
 - 界面中英文可切换。
 
 ## 需要什么
@@ -83,6 +84,17 @@
 
 需要先装好 Google 组件（`install.bat` 里选 **Y**）。当时跳过了的话，重新运行一次 `install.bat`。
 
+## 手机版（可选）
+
+开了 Google Tasks 同步以后，还可以把同一份待办放到手机上。[`mobile/`](mobile/README.zh-CN.md) 是一个能装到主屏幕的小网页，后台是跑在你自己 Google 账号里的 Apps Script。它能：
+
+- 显示待办和接下来 14 天的一次性日历活动
+- 勾选完成
+- 用 `事情 @月-日` 新增
+- 没网时显示上次的数据
+
+部署大约 15 分钟，步骤见 [mobile/README.zh-CN.md](mobile/README.zh-CN.md)。
+
 ## 隐私与安全
 
 - **待办默认只存在你自己电脑上**：`%LOCALAPPDATA%\Taskling\tasks.json`。只有选了 Google Tasks 才会存到 Google。
@@ -123,6 +135,7 @@
 | `i18n.py` | Python 这边的中英文提示 |
 | `shortcuts.py`、`icon.py` | 安装器用的快捷方式和图标 |
 | `test_taskling.py` | 自测：`.venv\Scripts\python.exe test_taskling.py`（不需要联网，也不需要 key） |
+| `mobile/` | 手机版网页和它的 Apps Script 后台。自测：`node mobile/test_code_gs.js` |
 
 从源码运行：`.venv\Scripts\python.exe taskling.py --expanded`。设置环境变量 `TASKLING_HOME` 可以换一个数据目录。
 
